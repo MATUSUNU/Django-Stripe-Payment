@@ -1,0 +1,84 @@
+
+# Stripe Subscription Payment Options [source: https://testdriven.io/blog/django-stripe-subscriptions/]
+## There are multiple ways to implement and handle Stripe subscriptions, but the two most well-known are:
+1. Fixed-price subscriptions
+2. Future payments
+
+Notes:-
+-The fixed-price approach is much easier to set up
+- The future payments approach is harder to set up
+
+## Fixed-price steps:
+1. Redirect the user to Stripe Checkout (with mode=subscription)
+2. Create a webhook that listens for checkout.session.completed
+3. After the webhook is called, save relevant data to your database
+
+## Future payments steps:
+1. Redirect the user to Stripe Checkout (with mode=setup) to collect payment information
+2. Create a webhook that listens for checkout.session.completed
+3. After the webhook is called, save relevant data to your database
+4. From there, you can charge the payment method at a future date using the Payment Intents API
+
+## Billing Cycles
+- Before jumping in, it's worth noting that Stripe doesn't have a default billing frequency.
+  Every Stripe subscription's billing date is determined by the following two factors:
+  1. billing cycle anchor (timestamp of subscription's creation)
+  2. recurring interval (daily, monthly, yearly, etc.)
+
+Notes:-
+In order to handle customers and subscriptions correctly
+we'll need to store some information in our database
+
+Notes:-
+creating a new model called "StripeCustomer" which will store Stripe's "customerId" and "subscriptionId" and
+"relate it back the Django auth user". This will allow us to "fetch our customer and subscription data" from Stripe.
+
+
+## Sample webhook:
+2025-10-23 20:01:08   --> charge.succeeded [evt_3SLRsqBDCFiWwdWZ0J1mMd0n]
+2025-10-23 20:01:08   --> payment_method.attached [evt_1SLRssBDCFiWwdWZztQKvO8Y]
+2025-10-23 20:01:08   --> customer.updated [evt_1SLRssBDCFiWwdWZgK3xAHhm]
+2025-10-23 20:01:08   --> customer.created [evt_1SLRssBDCFiWwdWZgDbrRT3Z]
+2025-10-23 20:01:08   --> checkout.session.completed [evt_1SLRssBDCFiWwdWZMYCKyutz]
+2025-10-23 20:01:08   --> customer.subscription.created [evt_1SLRstBDCFiWwdWZMrNtDVVR]
+2025-10-23 20:01:08   --> payment_intent.succeeded [evt_3SLRsqBDCFiWwdWZ0L9bXzwv]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRssBDCFiWwdWZgK3xAHhm]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRssBDCFiWwdWZgDbrRT3Z]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRssBDCFiWwdWZztQKvO8Y]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_3SLRsqBDCFiWwdWZ0J1mMd0n]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRssBDCFiWwdWZMYCKyutz]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRstBDCFiWwdWZMrNtDVVR]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_3SLRsqBDCFiWwdWZ0L9bXzwv]
+2025-10-23 20:01:08   --> invoice.paid [evt_1SLRstBDCFiWwdWZaBnnCs4K]
+2025-10-23 20:01:08   --> payment_intent.created [evt_3SLRsqBDCFiWwdWZ0YCAm7LA]
+2025-10-23 20:01:08   --> invoice.created [evt_1SLRstBDCFiWwdWZe3LZNe4S]
+2025-10-23 20:01:08   --> invoice.finalized [evt_1SLRstBDCFiWwdWZywn8WpyQ]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_3SLRsqBDCFiWwdWZ0YCAm7LA]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRstBDCFiWwdWZaBnnCs4K]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRstBDCFiWwdWZe3LZNe4S]
+2025-10-23 20:01:08  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRstBDCFiWwdWZywn8WpyQ]
+2025-10-23 20:01:10   --> invoice.payment_succeeded [evt_1SLRstBDCFiWwdWZWaejCCzt]
+2025-10-23 20:01:10  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRstBDCFiWwdWZWaejCCzt]
+2025-10-23 20:01:32   --> invoice_payment.paid [evt_1SLRtIBDCFiWwdWZCZdXhu2Q]
+2025-10-23 20:01:32  <--  [404] POST http://localhost:8000/webhook/ [evt_1SLRtIBDCFiWwdWZCZdXhu2Q]
+
+
+## Restricting user access
+- If you want to restrict access to specific views to only subscribed users,
+  you can fetch the subscription as we did in the previous step and check if
+  subscription.status == "active".
+- By performing this check you will make sure the subscription is still active,
+  which means that it has been paid and hasn't been cancelled.
+
+- Other possible "subscription statuses" are
+  incomplete,
+  incomplete_expired,
+  trialing,
+  active,
+  past_due,
+  canceled, or
+  unpaid.
+
+## This is just the basics. You'll still need to:
+1. Allow users to manage/cancel their current plan
+2. Handle future payment failures
